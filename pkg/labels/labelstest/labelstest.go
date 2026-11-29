@@ -18,6 +18,7 @@ limitations under the License.
 package labelstest
 
 import (
+	"slices"
 	"testing"
 
 	"sigs.k8s.io/karpenter/pkg/labels"
@@ -33,11 +34,25 @@ import (
 // setup and subject nodes instead; the labelsbind analyzer doesn't flag reads in container bodies.
 func Register(t testing.TB, opts ...labels.Option) {
 	t.Helper()
-	t.Cleanup(registry.Save().Restore)
-	registry.Reset()
+	Isolate(t)
 	if err := labels.Register(opts...); err != nil {
 		t.Fatalf("registering labels: %v", err)
 	}
+}
+
+// Isolate resets the registry and, on t's cleanup, restores the registry and bound vars to what they were before the
+// call. It's for helpers that register through their own entry point (for example a provider's wrapper around
+// labels.Register) but still need test isolation.
+func Isolate(t testing.TB) {
+	t.Helper()
+	t.Cleanup(registry.Save().Restore)
+	registry.Reset()
+}
+
+// With returns base followed by extra, for tests that register their own keys on top of a provider's options. base
+// isn't modified.
+func With(base []labels.Option, extra ...labels.Option) []labels.Option {
+	return append(slices.Clone(base), extra...)
 }
 
 // Reset clears the registry and restores every bound var to the value it held before it was bound, for suites
